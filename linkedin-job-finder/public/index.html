@@ -1,0 +1,229 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>LinkedIn Job Finder</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="app-header">
+    <div class="app-header__inner">
+      <div>
+        <h1 class="app-title">LinkedIn Job Finder</h1>
+        <p class="app-subtitle">Jobs in India that accept <span id="yearsNow">2</span> years of experience. It only reads jobs — you apply yourself.</p>
+      </div>
+      <div class="app-header__end">
+        <span id="phasePill" class="status-pill" role="status">Loading…</span>
+        <nav class="app-nav" aria-label="Pages">
+          <a class="app-nav__link" href="/" aria-current="page">Search</a>
+          <a class="app-nav__link" href="/reports">Reports</a>
+        </nav>
+      </div>
+    </div>
+  </header>
+
+  <main class="layout">
+    <!-- What to do next -->
+    <ol class="steps" aria-label="Steps">
+      <li class="step" id="step1">
+        <span><span class="step__title">Check your searches</span><span class="step__text">Edit the queries and Date posted in Search settings, if needed.</span></span>
+      </li>
+      <li class="step" id="step2">
+        <span><span class="step__title">Open LinkedIn and log in</span><span class="step__text">Click Start Automation, then log in in the Chrome window.</span></span>
+      </li>
+      <li class="step" id="step3">
+        <span><span class="step__title">Search and review</span><span class="step__text">Click “I’m logged in”. Matches appear below as they are found.</span></span>
+      </li>
+    </ol>
+
+    <div class="layout__columns">
+      <!-- Run control and progress -->
+      <section class="card run-card" id="runCard" data-phase="idle" aria-labelledby="runTitle">
+        <div class="card__header">
+          <h2 class="card__title" id="runTitle">Run</h2>
+          <span class="card__hint mt-0" id="elapsed"></span>
+        </div>
+
+        <!-- Launch console: ring gauge + launch button + live status (see styles.css section 9) -->
+        <div class="console">
+          <div class="ring" id="ring" aria-hidden="true">
+            <svg class="ring__svg" viewBox="0 0 120 120">
+              <circle class="ring__track" cx="60" cy="60" r="52" pathLength="100"></circle>
+              <circle class="ring__value" id="ringValue" cx="60" cy="60" r="52" pathLength="100"></circle>
+            </svg>
+            <span class="ring__scan"></span>
+            <span class="ring__center">
+              <span class="ring__number"><span id="ringPercent">0</span><small>%</small></span>
+              <span class="ring__label" id="ringLabel">ready</span>
+            </span>
+          </div>
+
+          <div class="console__main">
+            <div class="alert" id="alert" data-tone="neutral">
+              <span class="alert__icon" id="alertIcon" aria-hidden="true">ℹ</span>
+              <span class="live-dot" aria-hidden="true"></span>
+              <p class="alert__text" id="message" role="status" aria-live="polite">Loading…</p>
+            </div>
+
+            <div class="btn-row">
+              <button id="start" class="btn btn--primary btn--lg btn--shimmer btn--launch" type="button">
+                <span class="btn__icon" aria-hidden="true"></span><span class="btn__label">Start Automation</span>
+              </button>
+              <button id="confirm" class="btn btn--primary btn--lg btn--shimmer btn--launch" type="button" hidden>
+                <span class="btn__icon" aria-hidden="true"></span><span class="btn__label">I’m logged in — start searching</span>
+              </button>
+              <button id="resume" class="btn btn--primary btn--lg btn--shimmer btn--launch" type="button" hidden>
+                <span class="btn__icon" aria-hidden="true"></span><span class="btn__label">Resume</span>
+              </button>
+              <button id="stop" class="btn btn--danger" type="button" disabled>Stop</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Live progress: one segment per search and one per page of the current search -->
+        <div class="progress">
+          <div class="progress__label">
+            <span>Search <strong id="queryNum">–</strong><span class="dots-loader" id="searchingDots" hidden aria-hidden="true"><span></span><span></span><span></span></span></span>
+            <span>Date posted: <strong id="datePostedNow">–</strong></span>
+          </div>
+          <progress class="visually-hidden" id="queryProgress" max="1" value="0" aria-label="Searches completed"></progress>
+          <ol class="track" id="queryTrack" aria-hidden="true"></ol>
+        </div>
+        <p class="current-query"><code id="currentQuery">No search running.</code></p>
+        <div class="progress progress--pages">
+          <div class="progress__label">
+            <span>Page <strong id="page">–</strong></span>
+            <span>Job on page <strong id="jobOnPage">–</strong></span>
+          </div>
+          <ol class="track track--pages" id="pageTrack" aria-hidden="true"></ol>
+        </div>
+
+        <dl class="stats" id="stats">
+          <div class="stat"><dt>Jobs checked</dt><dd id="checked">0</dd></div>
+          <div class="stat stat--highlight"><dt>Matches</dt><dd id="matches">0</dd></div>
+          <div class="stat"><dt>Unchecked</dt><dd id="unchecked">0</dd></div>
+        </dl>
+
+        <details class="disclosure">
+          <summary>Activity log</summary>
+          <pre class="log" id="log" tabindex="0" aria-label="Activity log"></pre>
+        </details>
+      </section>
+
+      <!-- Search settings -->
+      <section class="card" id="settingsPanel" aria-labelledby="settingsTitle">
+        <div class="card__header">
+          <div>
+            <h2 class="card__title" id="settingsTitle">Search settings</h2>
+            <p class="card__hint">Each box is one LinkedIn search, sent exactly as written. Location is always India.</p>
+          </div>
+        </div>
+
+        <div class="field-row">
+          <div class="field">
+            <label class="field__label" for="datePosted">Date posted</label>
+            <select id="datePosted" class="select"></select>
+          </div>
+          <div class="field">
+            <label class="field__label" for="maxPages">Pages per search</label>
+            <input id="maxPages" class="input input--narrow" type="number" min="1" max="40" step="1" inputmode="numeric" aria-describedby="maxPagesHint">
+            <span class="field__hint" id="maxPagesHint">Up to this many pages (25 jobs each). Stops sooner when results run out.</span>
+          </div>
+          <div class="field">
+            <label class="field__label" for="experienceYears">Your experience (years)</label>
+            <input id="experienceYears" class="input input--narrow" type="number" min="0" max="30" step="0.5" inputmode="decimal" aria-describedby="experienceYearsHint">
+            <span class="field__hint" id="experienceYearsHint">A job matches when every required experience figure accepts this. With 2: "1-3 years" and "2+ years" match, "3+ years" does not.</span>
+          </div>
+        </div>
+
+        <div class="query-list__header">
+          <span class="field__label" id="queriesLabel">Search queries</span>
+          <span class="form-message mt-0" id="queriesOn" aria-live="polite"></span>
+        </div>
+        <ol id="queryEditor" class="query-list" aria-labelledby="queriesLabel"></ol>
+
+        <div class="btn-row">
+          <button id="addQuery" class="btn btn--ghost btn--sm" type="button">+ Add query</button>
+          <span style="flex: 1"></span>
+          <button id="resetSettings" class="btn btn--ghost btn--sm" type="button">Restore defaults</button>
+          <button id="saveSettings" class="btn btn--secondary btn--sm" type="button">Save settings</button>
+        </div>
+        <p id="settingsMessage" class="form-message" role="status" aria-live="polite"></p>
+      </section>
+    </div>
+
+    <!-- Results -->
+    <section class="card" aria-labelledby="resultsTitle">
+      <div class="card__header">
+        <div>
+          <h2 class="card__title" id="resultsTitle">Results</h2>
+          <p class="card__hint" id="reportDir">Results appear here while the search runs.</p>
+          <div class="report-links" id="reportLinks" hidden>
+            <button class="btn btn--primary btn--sm" type="button" id="openExcel">Open Excel report</button>
+            <button class="btn btn--ghost btn--sm" type="button" id="openFolder">Open folder</button>
+            <a class="btn btn--ghost btn--sm" id="viewReports" href="/reports">All reports →</a>
+            <span class="form-message mt-0" id="reportLinkMessage" role="status" aria-live="polite"></span>
+          </div>
+          <p class="card__hint"><span class="legend-swatch" aria-hidden="true"></span> Highlighted rows with <span class="badge badge--favorite">★ Favorite</span> are your favorite companies.</p>
+        </div>
+        <div class="toolbar">
+          <label class="visually-hidden" for="companyFilter">Filter by company</label>
+          <select id="companyFilter" class="select select--compact" title="Show jobs from one company">
+            <option value="">All companies</option>
+          </select>
+          <label class="visually-hidden" for="filter">Filter results</label>
+          <input id="filter" class="input" type="search" placeholder="Filter by title, company, place…" autocomplete="off">
+          <a id="downloadCsv" class="btn btn--secondary btn--sm" href="/api/matches.csv" download>Download CSV</a>
+        </div>
+      </div>
+
+      <div class="tabs" role="tablist" aria-label="Result lists">
+        <button class="tab" role="tab" id="tab-matches" aria-controls="panel-matches" aria-selected="true" type="button">Matches<span class="count" id="matchCount">0</span></button>
+        <button class="tab" role="tab" id="tab-unclear" aria-controls="panel-unclear" aria-selected="false" tabindex="-1" type="button">Unclear<span class="count" id="unclearCount">0</span></button>
+        <button class="tab" role="tab" id="tab-unchecked" aria-controls="panel-unchecked" aria-selected="false" tabindex="-1" type="button">Unchecked<span class="count" id="uncheckedCount">0</span></button>
+        <button class="tab" role="tab" id="tab-queries" aria-controls="panel-queries" aria-selected="false" tabindex="-1" type="button">Queries of this run</button>
+      </div>
+
+      <div role="tabpanel" id="panel-matches" aria-labelledby="tab-matches">
+        <div class="table-wrap">
+          <table class="table">
+            <thead>
+              <tr>
+                <th scope="col">Job title</th>
+                <th scope="col">Company</th>
+                <th scope="col">Location</th>
+                <th scope="col">Date posted</th>
+                <th scope="col">LinkedIn job link</th>
+                <th scope="col">Matched search queries (page)</th>
+                <th scope="col">Exact experience requirement from the description</th>
+              </tr>
+            </thead>
+            <tbody id="matchRows"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div role="tabpanel" id="panel-unclear" aria-labelledby="tab-unclear" hidden>
+        <p class="card__hint mt-0" style="margin-bottom: var(--space-3)">The description (and the careers page, when there was one) did not clearly say whether <span data-years>2</span> years is accepted. Not counted as matches — check them yourself if you like.</p>
+        <ul class="item-list" id="unclearList"></ul>
+      </div>
+
+      <div role="tabpanel" id="panel-unchecked" aria-labelledby="tab-unchecked" hidden>
+        <div class="table-wrap">
+          <table class="table">
+            <thead><tr><th scope="col">Search</th><th scope="col">What</th><th scope="col">Reason</th></tr></thead>
+            <tbody id="uncheckedRows"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <div role="tabpanel" id="panel-queries" aria-labelledby="tab-queries" hidden>
+        <ol class="item-list" id="queryList"></ol>
+      </div>
+    </section>
+  </main>
+
+  <script src="/app.js"></script>
+</body>
+</html>

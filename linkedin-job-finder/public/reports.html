@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Reports — LinkedIn Job Finder</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="app-header">
+    <div class="app-header__inner">
+      <div>
+        <h1 class="app-title">LinkedIn Job Finder</h1>
+        <p class="app-subtitle">Every run is saved as an Excel report named by day, date and time.</p>
+      </div>
+      <nav class="app-nav" aria-label="Pages">
+        <a class="app-nav__link" href="/">Search</a>
+        <a class="app-nav__link" href="/reports" aria-current="page">Reports</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="layout">
+    <section class="card" aria-labelledby="reportsTitle">
+      <div class="card__header">
+        <div>
+          <h2 class="card__title" id="reportsTitle">Reports <span class="count" id="reportCount">0</span></h2>
+          <p class="card__hint">Saved in <code id="reportsDir">…</code></p>
+        </div>
+        <div class="toolbar">
+          <label class="visually-hidden" for="reportFilter">Filter reports</label>
+          <input id="reportFilter" class="input" type="search" placeholder="Filter by day or date, e.g. Monday or 08 Dec" autocomplete="off">
+          <button id="openReportsFolder" class="btn btn--secondary btn--sm" type="button">Open reports folder</button>
+        </div>
+      </div>
+
+      <p id="reportsMessage" class="form-message mt-0" role="status" aria-live="polite"></p>
+
+      <div class="table-wrap">
+        <table class="table">
+          <thead>
+            <tr>
+              <th scope="col">Run</th>
+              <th scope="col">Matches</th>
+              <th scope="col">Results</th>
+              <th scope="col">Settings</th>
+              <th scope="col">Excel report</th>
+              <th scope="col">Other files</th>
+            </tr>
+          </thead>
+          <tbody id="reportRows">
+            <tr><td colspan="6"><div class="empty"><span class="empty__title">Loading reports…</span></div></td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <script src="/reports.js"></script>
+</body>
+</html>

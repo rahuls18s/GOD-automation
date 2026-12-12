@@ -1,0 +1,24 @@
+{
+  "name": "linkedin-job-finder",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Finds LinkedIn jobs in India that accept 2 years of experience. Local web UI + Playwright.",
+  "scripts": {
+    "start": "tsx src/server.ts",
+    "test": "playwright test",
+    "typecheck": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.2",
+    "@types/node": "^26.6.11",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2"
+  },
+  "dependencies": {
+    "exceljs": "4.4.0"
+  },
+  "overrides": {
+    "unzipper": "0.12.5",
+    "uuid": "11.1.1"
+  }
+}

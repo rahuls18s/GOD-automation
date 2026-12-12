@@ -1,0 +1,7 @@
+node_modules/
+browser-profile/
+reports/
+test-results/
+playwright-report/
+settings.json
+ui-backup/
