@@ -1,0 +1,4 @@
+# Raw clone of Microsoft's Playwright repo (its own git repository, 55 MB).
+# Update it with: git -C playwright-docs/source pull
+# The TypeScript docs we use are copied into playwright-docs/ts-only/, which is committed.
+playwright-docs/source/

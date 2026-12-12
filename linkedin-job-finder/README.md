@@ -4,6 +4,17 @@ Finds LinkedIn jobs in India (Date posted: Past 24 hours by default) whose descr
 When LinkedIn does not state the experience, it reads the employer's careers page behind the **Apply ↗** button.
 It only **reads** jobs. It never clicks Apply, Save or Easy Apply, and never sends anything. You apply yourself.
 
+## One-command setup on a new Windows PC
+
+`GOD-setup.cmd` in the top folder does everything: checks Node.js and Chrome (offers to install them), installs the packages,
+runs the type check and tests, and starts the tool. Double-click it, or in PowerShell in the top folder:
+
+```powershell
+.\GOD-setup.cmd
+```
+
+The step-by-step guide for a new user is at the top of that file (`.\GOD-setup.cmd --help` prints it).
+
 ## Quick setup (one script)
 
 `tools/setup.sh` does the whole setup in one go. It checks Node.js (20 or newer), npm and Google Chrome, and installs the packages
