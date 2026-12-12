@@ -4,7 +4,7 @@ import http from 'node:http';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { exec, execFile } from 'node:child_process';
-import { DATE_POSTED_OPTIONS, MAX_EXPERIENCE_YEARS, MAX_PAGES_LIMIT, SERVER_SETTINGS } from './config/search-config';
+import { DATE_POSTED_OPTIONS, MAX_EXPERIENCE_YEARS, MAX_PAGES_LIMIT, SERVER_SETTINGS, UI_SETTINGS } from './config/search-config';
 import { MAX_QUERIES, MAX_QUERY_LENGTH, defaultSettings, loadSettings, saveSettings, validateSettings } from './config/user-settings';
 import { AutomationRunner } from './automation/runner';
 import { toCsv } from './report/report-generator';
@@ -16,6 +16,7 @@ const REPORTS_DIR = process.env.REPORTS_DIR ? path.resolve(process.env.REPORTS_D
 const STATIC: Record<string, [string, string]> = {
   '/': ['index.html', 'text/html; charset=utf-8'],
   '/app.js': ['app.js', 'text/javascript; charset=utf-8'],
+  '/fx.js': ['fx.js', 'text/javascript; charset=utf-8'],
   '/reports': ['reports.html', 'text/html; charset=utf-8'],
   '/reports.js': ['reports.js', 'text/javascript; charset=utf-8'],
   '/styles.css': ['styles.css', 'text/css; charset=utf-8'],
@@ -85,7 +86,9 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && STATIC[url.pathname]) {
       const [file, type] = STATIC[url.pathname];
       res.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'no-store' });
-      res.end(await fs.readFile(path.join(PUBLIC_DIR, file)));
+      const body = await fs.readFile(path.join(PUBLIC_DIR, file));
+      // The banners are in the pages but hidden; UI_SETTINGS.showHeroBanner reveals them.
+      res.end(UI_SETTINGS.showHeroBanner && file.endsWith('.html') ? body.toString('utf8').replace(/ data-banner hidden/g, ' data-banner') : body);
       return;
     }
     if (req.method === 'GET' && url.pathname === '/api/status') {

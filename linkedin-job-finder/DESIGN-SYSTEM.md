@@ -97,3 +97,16 @@ Section 9 of `public/styles.css` and `renderConsole()` in `public/app.js`. Backu
 | Search track `#queryTrack`, page track `#pageTrack` | Trigger.dev run views (idea) | One segment per search and per page (up to 40). Done = filled, current = filling with a light passing over it, stopped = amber, all green when the run finished. Hover a search segment to see its query. |
 
 The stat tiles are now three (Jobs checked, Matches, Unchecked); Page and Job on page moved to the page track's label. The native `<progress>` stays for screen readers (visually hidden); the ring and tracks are `aria-hidden`.
+
+## Ultimate layer (2026-12-12, god-design)
+
+Section 10 of `public/styles.css` plus `public/fx.js` (served by `src/server.ts`; restart the tool once after updating).
+Backup of the files before this change: `ui-backup/2026-12-12-before-ultimate/`. Delete section 10, the hero blocks and `fx.js` to undo.
+
+| Piece | Started from | Behaviour |
+|---|---|---|
+| Hero `.hero` + radar (both pages; hidden. Show with `UI_SETTINGS.showHeroBanner` in `src/config/search-config.ts`, then restart) | Magic UI aurora-text, React Bits Aurora (idea) | Big headline with a moving gradient word, drifting aurora, grid floor. On phones the lead and chips are hidden. |
+| Particles `#heroParticles` | Magic UI particles | Canvas in `fx.js`; dots link to the pointer; stops when off screen, tab hidden or reduced motion. |
+| Spotlight border | Magic UI magic-card, React Bits SpotlightCard | Cards, steps and hero light their border where the pointer is. |
+| Scroll line | Magic UI scroll-progress | 2px line under the header. |
+| Results | own | Coloured company monogram, row accent on hover, pill tabs, radar empty state. |

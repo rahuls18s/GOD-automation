@@ -79,6 +79,11 @@ export const BROWSER_SETTINGS = {
   viewport: { width: 1400, height: 900 },
 };
 
+export const UI_SETTINGS = {
+  /** The large animated banner at the top of the Search and Reports pages. true shows it. Restart the tool after a change. */
+  showHeroBanner: false,
+};
+
 export const SERVER_SETTINGS = {
   host: '127.0.0.1',
   port: Number(process.env.PORT ?? 3210),

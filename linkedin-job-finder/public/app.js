@@ -366,6 +366,13 @@ function favoriteBadge(name) {
   return name ? ` <span class="badge badge--favorite" title="One of your favorite companies (${escapeHtml(name)})">★ Favorite</span>` : '';
 }
 
+/** Coloured monogram for a company: the same name always gets the same colour. */
+function companyCell(m) {
+  const name = m.company || '?';
+  const hue = [...name].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
+  return `<span class="company"><span class="company__mark" style="--hue:${hue}" aria-hidden="true">${escapeHtml(name.trim().charAt(0).toUpperCase())}</span><span>${escapeHtml(m.company)}${favoriteBadge(m.favorite)}</span></span>`;
+}
+
 /** Date posted cell; links the careers page when the original date came from there. */
 function postedHtml(m) {
   const text = escapeHtml(m.posted || 'Unknown');
@@ -392,7 +399,7 @@ function renderResults(results, phase) {
           const rowClass = [isNew ? 'is-new' : '', m.favorite ? 'is-favorite' : ''].filter(Boolean).join(' ');
           return `<tr${rowClass ? ` class="${rowClass}"` : ''}>
             <td class="cell-title">${escapeHtml(m.title)}</td>
-            <td>${escapeHtml(m.company)}${favoriteBadge(m.favorite)}</td>
+            <td>${companyCell(m)}</td>
             <td class="cell-muted">${escapeHtml(m.location)}</td>
             <td class="cell-posted">${postedHtml(m)}</td>
             <td>${externalLink(m.link, 'Open job ↗', `Open ${m.title} at ${m.company} on LinkedIn`)}</td>
@@ -615,6 +622,7 @@ function fillSettingsForm(settings) {
   $('maxPages').value = settings.maxPagesPerQuery ?? 5;
   $('experienceYears').value = settings.experienceYears ?? 2;
   $('yearsNow').textContent = settings.experienceYears ?? 2;
+  document.querySelectorAll('.years-now').forEach(el => (el.textContent = settings.experienceYears ?? 2));
   $('queryEditor').innerHTML = '';
   settings.queries.forEach(q => addQueryRow(typeof q === 'string' ? { text: q, enabled: true } : q, false));
   settingsDirty = false;

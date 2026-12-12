@@ -538,6 +538,11 @@ export const BROWSER_SETTINGS = {
   viewport: { width: 1400, height: 900 },
 };
 
+export const UI_SETTINGS = {
+  /** The large animated banner at the top of the Search and Reports pages. true shows it. Restart the tool after a change. */
+  showHeroBanner: false,
+};
+
 export const SERVER_SETTINGS = {
   host: '127.0.0.1',
   port: Number(process.env.PORT ?? 3210),
@@ -3275,7 +3280,7 @@ import http from 'node:http';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { exec, execFile } from 'node:child_process';
-import { DATE_POSTED_OPTIONS, MAX_EXPERIENCE_YEARS, MAX_PAGES_LIMIT, SERVER_SETTINGS } from './config/search-config';
+import { DATE_POSTED_OPTIONS, MAX_EXPERIENCE_YEARS, MAX_PAGES_LIMIT, SERVER_SETTINGS, UI_SETTINGS } from './config/search-config';
 import { MAX_QUERIES, MAX_QUERY_LENGTH, defaultSettings, loadSettings, saveSettings, validateSettings } from './config/user-settings';
 import { AutomationRunner } from './automation/runner';
 import { toCsv } from './report/report-generator';
@@ -3287,6 +3292,7 @@ const REPORTS_DIR = process.env.REPORTS_DIR ? path.resolve(process.env.REPORTS_D
 const STATIC: Record<string, [string, string]> = {
   '/': ['index.html', 'text/html; charset=utf-8'],
   '/app.js': ['app.js', 'text/javascript; charset=utf-8'],
+  '/fx.js': ['fx.js', 'text/javascript; charset=utf-8'],
   '/reports': ['reports.html', 'text/html; charset=utf-8'],
   '/reports.js': ['reports.js', 'text/javascript; charset=utf-8'],
   '/styles.css': ['styles.css', 'text/css; charset=utf-8'],
@@ -3356,7 +3362,9 @@ const server = http.createServer(async (req, res) => {
     if (req.method === 'GET' && STATIC[url.pathname]) {
       const [file, type] = STATIC[url.pathname];
       res.writeHead(200, { 'Content-Type': type, 'Cache-Control': 'no-store' });
-      res.end(await fs.readFile(path.join(PUBLIC_DIR, file)));
+      const body = await fs.readFile(path.join(PUBLIC_DIR, file));
+      // The banners are in the pages but hidden; UI_SETTINGS.showHeroBanner reveals them.
+      res.end(UI_SETTINGS.showHeroBanner && file.endsWith('.html') ? body.toString('utf8').replace(/ data-banner hidden/g, ' data-banner') : body);
       return;
     }
     if (req.method === 'GET' && url.pathname === '/api/status') {
@@ -3550,6 +3558,30 @@ for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   </header>
 
   <main class="layout">
+    <!-- Banner: hidden unless UI_SETTINGS.showHeroBanner is true (src/config/search-config.ts) -->
+    <section class="hero" aria-labelledby="heroTitle" data-banner hidden>
+      <span class="hero__aurora" aria-hidden="true"></span>
+      <canvas class="hero__particles" id="heroParticles" aria-hidden="true"></canvas>
+      <div class="hero__copy">
+        <p class="hero__eyebrow"><span class="hero__ping" aria-hidden="true"></span>Job search on autopilot</p>
+        <h2 class="hero__title" id="heroTitle">Jobs that fit your <span class="aurora-text"><span class="years-now">2</span>-year</span> experience.</h2>
+        <p class="hero__lead">It searches LinkedIn India, reads every description and keeps only the roles you can really apply for.</p>
+        <ul class="hero__chips">
+          <li>Reads, never applies</li>
+          <li>Checks careers pages</li>
+          <li>★ Favorite companies</li>
+          <li>Excel report</li>
+        </ul>
+      </div>
+      <div class="radar" aria-hidden="true">
+        <span class="radar__sweep"></span>
+        <span class="radar__blip radar__blip--1"></span>
+        <span class="radar__blip radar__blip--2"></span>
+        <span class="radar__blip radar__blip--3"></span>
+        <span class="radar__core">&gt;_</span>
+      </div>
+    </section>
+
     <!-- What to do next -->
     <ol class="steps" aria-label="Steps">
       <li class="step" id="step1">
@@ -3751,6 +3783,7 @@ for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   </main>
 
   <script src="/app.js"></script>
+  <script src="/fx.js"></script>
 </body>
 </html>
 ````
@@ -4126,6 +4159,13 @@ function favoriteBadge(name) {
   return name ? ` <span class="badge badge--favorite" title="One of your favorite companies (${escapeHtml(name)})">★ Favorite</span>` : '';
 }
 
+/** Coloured monogram for a company: the same name always gets the same colour. */
+function companyCell(m) {
+  const name = m.company || '?';
+  const hue = [...name].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
+  return `<span class="company"><span class="company__mark" style="--hue:${hue}" aria-hidden="true">${escapeHtml(name.trim().charAt(0).toUpperCase())}</span><span>${escapeHtml(m.company)}${favoriteBadge(m.favorite)}</span></span>`;
+}
+
 /** Date posted cell; links the careers page when the original date came from there. */
 function postedHtml(m) {
   const text = escapeHtml(m.posted || 'Unknown');
@@ -4152,7 +4192,7 @@ function renderResults(results, phase) {
           const rowClass = [isNew ? 'is-new' : '', m.favorite ? 'is-favorite' : ''].filter(Boolean).join(' ');
           return `<tr${rowClass ? ` class="${rowClass}"` : ''}>
             <td class="cell-title">${escapeHtml(m.title)}</td>
-            <td>${escapeHtml(m.company)}${favoriteBadge(m.favorite)}</td>
+            <td>${companyCell(m)}</td>
             <td class="cell-muted">${escapeHtml(m.location)}</td>
             <td class="cell-posted">${postedHtml(m)}</td>
             <td>${externalLink(m.link, 'Open job ↗', `Open ${m.title} at ${m.company} on LinkedIn`)}</td>
@@ -4375,6 +4415,7 @@ function fillSettingsForm(settings) {
   $('maxPages').value = settings.maxPagesPerQuery ?? 5;
   $('experienceYears').value = settings.experienceYears ?? 2;
   $('yearsNow').textContent = settings.experienceYears ?? 2;
+  document.querySelectorAll('.years-now').forEach(el => (el.textContent = settings.experienceYears ?? 2));
   $('queryEditor').innerHTML = '';
   settings.queries.forEach(q => addQueryRow(typeof q === 'string' ? { text: q, enabled: true } : q, false));
   settingsDirty = false;
@@ -4523,6 +4564,107 @@ refresh();
 setInterval(refresh, 1000);
 ````
 
+### `public/fx.js`
+
+````js
+// Visual effects shared by the Search and Reports pages (god-design). Decoration only: the tool works without it.
+// - Mouse spotlight on cards: Magic UI magic-card (MIT) and React Bits SpotlightCard (MIT + Commons Clause), rebuilt
+//   as two CSS variables (--mx, --my) set on whichever card is under the pointer.
+// - Particle field behind the hero: Magic UI particles by magicuidesign (MIT), rebuilt on a plain canvas.
+(() => {
+  const still = window.matchMedia('(prefers-reduced-motion: reduce)');
+
+  document.addEventListener(
+    'pointermove',
+    e => {
+      const card = e.target.closest?.('.card, .step, .hero');
+      if (!card) return;
+      const box = card.getBoundingClientRect();
+      card.style.setProperty('--mx', `${e.clientX - box.left}px`);
+      card.style.setProperty('--my', `${e.clientY - box.top}px`);
+    },
+    { passive: true },
+  );
+
+  const canvas = document.getElementById('heroParticles');
+  const ctx = canvas?.getContext('2d');
+  if (!ctx) return;
+  const mouse = { x: -999, y: -999 };
+  let dots = [];
+  let width = 0;
+  let height = 0;
+  let frame = 0;
+  let visible = true;
+
+  function resize() {
+    const ratio = window.devicePixelRatio || 1;
+    width = canvas.clientWidth;
+    height = canvas.clientHeight;
+    canvas.width = width * ratio;
+    canvas.height = height * ratio;
+    ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+    const count = Math.min(90, Math.round(width / 14));
+    dots = Array.from({ length: count }, () => ({
+      x: Math.random() * width,
+      y: Math.random() * height,
+      vx: (Math.random() - 0.5) * 0.22,
+      vy: (Math.random() - 0.5) * 0.22,
+      r: Math.random() * 1.4 + 0.4,
+    }));
+    draw();
+  }
+
+  function draw() {
+    ctx.clearRect(0, 0, width, height);
+    for (const d of dots) {
+      // Dots near the pointer link to it.
+      const near = 1 - Math.hypot(d.x - mouse.x, d.y - mouse.y) / 130;
+      if (near > 0) {
+        ctx.strokeStyle = `rgba(168, 255, 83, ${near * 0.45})`;
+        ctx.beginPath();
+        ctx.moveTo(d.x, d.y);
+        ctx.lineTo(mouse.x, mouse.y);
+        ctx.stroke();
+      }
+      ctx.fillStyle = `rgba(200, 255, 170, ${near > 0 ? 0.9 : 0.35})`;
+      ctx.beginPath();
+      ctx.arc(d.x, d.y, d.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+
+  function tick() {
+    for (const d of dots) {
+      d.x = (d.x + d.vx + width) % width;
+      d.y = (d.y + d.vy + height) % height;
+    }
+    draw();
+    frame = requestAnimationFrame(tick);
+  }
+
+  // Runs only while the hero is on screen, the tab is in front and motion is allowed.
+  function sync() {
+    cancelAnimationFrame(frame);
+    if (visible && !document.hidden && !still.matches) frame = requestAnimationFrame(tick);
+  }
+
+  const hero = canvas.parentElement;
+  hero.addEventListener('pointermove', e => {
+    const box = canvas.getBoundingClientRect();
+    mouse.x = e.clientX - box.left;
+    mouse.y = e.clientY - box.top;
+  });
+  hero.addEventListener('pointerleave', () => (mouse.x = mouse.y = -999));
+  new ResizeObserver(resize).observe(canvas);
+  new IntersectionObserver(([entry]) => {
+    visible = entry.isIntersecting;
+    sync();
+  }).observe(canvas);
+  document.addEventListener('visibilitychange', sync);
+  still.addEventListener('change', sync);
+})();
+````
+
 ### `public/reports.html`
 
 ````html
@@ -4549,6 +4691,16 @@ setInterval(refresh, 1000);
   </header>
 
   <main class="layout">
+    <section class="hero hero--compact" aria-labelledby="heroTitle" data-banner hidden>
+      <span class="hero__aurora" aria-hidden="true"></span>
+      <canvas class="hero__particles" id="heroParticles" aria-hidden="true"></canvas>
+      <div class="hero__copy">
+        <p class="hero__eyebrow"><span class="hero__ping" aria-hidden="true"></span>Run history</p>
+        <h2 class="hero__title" id="heroTitle">Every search, <span class="aurora-text">saved</span>.</h2>
+        <p class="hero__lead">Open any past run in Excel and pick up where you left off.</p>
+      </div>
+    </section>
+
     <section class="card" aria-labelledby="reportsTitle">
       <div class="card__header">
         <div>
@@ -4585,6 +4737,7 @@ setInterval(refresh, 1000);
   </main>
 
   <script src="/reports.js"></script>
+  <script src="/fx.js"></script>
 </body>
 </html>
 ````
@@ -7122,6 +7275,305 @@ progress::-webkit-progress-value {
     background: none;
     color: var(--color-text);
   }
+}
+
+/* ---------- 10. Ultimate layer (god-design, 2026-12-12) ----------
+   Rebuilt in plain CSS from the local library:
+   - Magic UI aurora-text, magic-card, scroll-progress and orbit/radar idea, by magicuidesign (MIT)
+   - React Bits SpotlightCard and Aurora ideas (MIT + Commons Clause)
+   Particles and pointer position: public/fx.js. The reduced-motion rule in section 2 stops all of it. */
+
+/* Scroll progress line under the header (browsers without scroll timelines show nothing) */
+@supports (animation-timeline: scroll()) {
+  .app-header::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 -1px;
+    height: 2px;
+    background: linear-gradient(90deg, var(--color-primary), #41e8c8);
+    transform-origin: left;
+    animation: read-progress linear both;
+    animation-timeline: scroll(root);
+  }
+}
+@keyframes read-progress {
+  from { transform: scaleX(0); }
+}
+
+/* ---- Hero ---- */
+.hero {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-6);
+  overflow: hidden;
+  padding: 40px;
+  border: var(--border);
+  border-radius: 16px;
+  background: #101115;
+}
+.hero--compact { padding-block: 28px; }
+.hero[hidden] { display: none; }
+.hero__aurora {
+  position: absolute;
+  inset: -60% -10%;
+  z-index: -2;
+  background:
+    radial-gradient(34% 40% at 22% 40%, rgb(168 255 83 / 20%), transparent 70%),
+    radial-gradient(30% 36% at 64% 52%, rgb(65 232 200 / 17%), transparent 70%),
+    radial-gradient(26% 34% at 82% 34%, rgb(96 130 255 / 14%), transparent 70%);
+  animation: aurora-drift 14s ease-in-out infinite alternate;
+}
+@keyframes aurora-drift {
+  to { transform: translate3d(7%, 5%, 0) rotate(6deg) scale(1.08); }
+}
+/* grid floor, fading out */
+.hero::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background-image:
+    linear-gradient(rgb(255 255 255 / 4%) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(255 255 255 / 4%) 1px, transparent 1px);
+  background-size: 34px 34px;
+  mask-image: radial-gradient(ellipse 80% 100% at 30% 0%, #000 20%, transparent 80%);
+}
+.hero__particles {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  width: 100%;
+  height: 100%;
+}
+.hero__copy { max-width: 720px; }
+.hero__eyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 14px;
+  padding: 4px 12px;
+  border: 1px solid rgb(168 255 83 / 25%);
+  border-radius: 999px;
+  background: rgb(168 255 83 / 6%);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--color-primary);
+}
+.hero__ping {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentcolor;
+  box-shadow: 0 0 10px currentcolor;
+  animation: hero-ping 1.8s ease-in-out infinite;
+}
+@keyframes hero-ping {
+  50% { opacity: 0.35; transform: scale(0.7); }
+}
+.hero__title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: clamp(30px, 4.4vw, 54px);
+  font-weight: 700;
+  line-height: 1.07;
+  letter-spacing: -0.035em;
+  color: #f2f4f7;
+  text-wrap: balance;
+}
+.hero--compact .hero__title { font-size: clamp(28px, 3.4vw, 42px); }
+.aurora-text {
+  background: linear-gradient(100deg, #a8ff53, #41e8c8, #7ea2ff, #a8ff53) 0 0 / 250% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  white-space: nowrap;
+  animation: aurora-shift 7s linear infinite;
+}
+@keyframes aurora-shift {
+  to { background-position: -250% 0; }
+}
+.hero__lead {
+  max-width: 560px;
+  margin: 14px 0 0;
+  font-size: 16px;
+  color: #a6adba;
+}
+.hero__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 20px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.hero__chips li {
+  padding: 5px 12px;
+  border: 1px solid rgb(255 255 255 / 10%);
+  border-radius: 999px;
+  background: rgb(255 255 255 / 3%);
+  backdrop-filter: blur(6px);
+  font-size: 12px;
+  color: var(--color-text);
+  transition: border-color var(--motion-fast), transform var(--motion-base);
+}
+.hero__chips li:hover {
+  border-color: rgb(168 255 83 / 50%);
+  transform: translateY(-2px);
+}
+
+/* ---- Radar ---- */
+.radar {
+  position: relative;
+  flex: none;
+  width: 220px;
+  aspect-ratio: 1;
+  margin-right: var(--space-5);
+  border-radius: 50%;
+  border: 1px solid rgb(168 255 83 / 22%);
+  background:
+    repeating-radial-gradient(circle, transparent 0 34px, rgb(168 255 83 / 13%) 35px, transparent 36px),
+    radial-gradient(circle, rgb(168 255 83 / 9%), transparent 70%);
+  box-shadow: 0 0 60px -10px rgb(168 255 83 / 22%);
+}
+.radar__sweep {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(transparent 0 70%, rgb(168 255 83 / 32%) 100%);
+  animation: spin 3.6s linear infinite;
+}
+.radar__blip {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--color-primary);
+  box-shadow: 0 0 12px var(--color-primary);
+  animation: blip 3.6s ease-out infinite;
+}
+.radar__blip--1 { top: 26%; left: 66%; animation-delay: 0.5s; }
+.radar__blip--2 { top: 68%; left: 58%; animation-delay: 1.4s; }
+.radar__blip--3 { top: 44%; left: 20%; animation-delay: 2.7s; }
+@keyframes blip {
+  0% { opacity: 1; transform: scale(1.5); }
+  60%, 100% { opacity: 0.12; transform: scale(0.8); }
+}
+.radar__core {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border-radius: 10px;
+  background: var(--color-primary);
+  color: var(--color-text-on-primary);
+  font: 700 18px var(--font-mono);
+  box-shadow: 0 0 28px rgb(168 255 83 / 55%);
+}
+@media (max-width: 860px) {
+  .radar { display: none; }
+}
+@media (max-width: 560px) {
+  .hero { padding: 24px 20px; }
+  .hero__chips,
+  .hero__lead { display: none; }
+  .hero__eyebrow { margin-bottom: 10px; }
+}
+
+/* ---- Spotlight: a lit border follows the pointer on cards, steps and the hero ---- */
+.card,
+.step {
+  position: relative;
+  isolation: isolate;
+}
+.card::after,
+.step::after,
+.hero::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  padding: 1px;
+  border-radius: inherit;
+  background: radial-gradient(260px circle at var(--mx, -999px) var(--my, -999px), rgb(168 255 83 / 65%), transparent 70%);
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 300ms ease-out;
+}
+.card:hover::after,
+.step:hover::after,
+.hero:hover::after { opacity: 1; }
+.step { transition: transform var(--motion-base), border-color var(--motion-base), box-shadow var(--motion-base); }
+.step:hover { transform: translateY(-3px); }
+.stat { transition: background var(--motion-base); }
+.stat:hover { background-color: var(--color-surface-2); }
+
+/* ---- Results: pill tabs, company monograms, row accent, radar empty state ---- */
+.company {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+.company__mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 8px;
+  border: 1px solid hsl(var(--hue) 80% 65% / 35%);
+  background: hsl(var(--hue) 70% 55% / 16%);
+  color: hsl(var(--hue) 90% 76%);
+  font: 700 13px var(--font-display);
+}
+.table tbody tr > td:first-child {
+  box-shadow: inset 0 0 0 0 var(--color-primary);
+  transition: box-shadow var(--motion-fast);
+}
+.table tbody tr:hover > td:first-child { box-shadow: inset 3px 0 0 0 var(--color-primary); }
+.cell-title { font-weight: var(--weight-semibold); color: #f2f4f7; }
+
+.card > .tabs {
+  gap: 4px;
+  width: fit-content;
+  max-width: calc(100% - 2 * var(--space-5));
+  padding: 4px;
+  border: var(--border);
+  border-radius: 10px;
+  background: var(--color-code-bg);
+}
+.tabs .tab {
+  border: 0;
+  border-radius: 7px;
+  white-space: nowrap;
+}
+.tabs .tab[aria-selected="true"] {
+  background: var(--color-surface-2);
+  box-shadow: inset 0 0 0 1px rgb(168 255 83 / 35%);
+}
+
+.table .empty { padding-block: 40px; }
+.table .empty::before {
+  content: "";
+  display: block;
+  width: 56px;
+  height: 56px;
+  margin: 0 auto 14px;
+  border-radius: 50%;
+  border: 1px solid rgb(168 255 83 / 30%);
+  background:
+    conic-gradient(transparent 0 68%, rgb(168 255 83 / 40%)),
+    repeating-radial-gradient(circle, transparent 0 8px, rgb(168 255 83 / 18%) 9px, transparent 10px);
+  animation: spin 3s linear infinite;
 }
 ````
 
